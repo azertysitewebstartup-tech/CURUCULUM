@@ -15,7 +15,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <style>
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -145,6 +145,11 @@
     .btn-pdf { background: linear-gradient(135deg, #ff512f, #dd2476); }
     .btn-print { background: linear-gradient(135deg, #11998e, #38ef7d); }
     .btn-more { background: linear-gradient(135deg, #8a2387, #e94057, #f27121); }
+    .btn-unlock { background: linear-gradient(135deg, #16a34a, #15803d); }
+
+    body.cv-unlocked .btn-unlock {
+      display: none;
+    }
 
     .dropdown-wrapper { position: relative; }
     .dropdown-menu {
@@ -187,11 +192,22 @@
       overflow: auto;
       display: flex;
       justify-content: center;
-      padding: 10px 0;
+      padding: 15px 0;
+    }
+
+    .cv-stage {
+      position: relative;
+      width: 210mm;
+      min-height: 297mm;
+      flex-shrink: 0;
+      transform-origin: top center;
+      transition: transform 0.2s ease;
     }
 
     .cv-page {
-      width: 210mm;
+      position: relative;
+      z-index: 1;
+      width: 100%;
       min-height: 297mm;
       background: white;
       margin: 0 auto;
@@ -199,10 +215,14 @@
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
       font-size: 14px;
       line-height: 1.5;
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transition: opacity 0.2s ease;
       overflow: hidden;
       outline: none;
-      transform-origin: top center;
+    }
+
+    body:not(.cv-unlocked) .cv-page {
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     .cv-page.editing-active {
@@ -211,10 +231,298 @@
 
     .cv-page.fade-out {
       opacity: 0;
-      transform: translateY(10px);
     }
 
     .cv-page ul { margin-left: 20px; }
+
+    /* FILIGRANE ACTIF PAR DÉFAUT */
+    #cvWatermark {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      pointer-events: none;
+      border-radius: 12px;
+      overflow: hidden;
+      background-image: repeating-linear-gradient(
+        -28deg,
+        rgba(220, 38, 38, 0.09) 0px,
+        rgba(220, 38, 38, 0.09) 2px,
+        transparent 2px,
+        transparent 72px
+      );
+    }
+
+    #cvWatermark::before {
+      content: "SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • SOUS DROIT • EKOMO MOUEMBA • APERÇU NON PAYÉ • ";
+      position: absolute;
+      top: -25%;
+      left: -35%;
+      width: 170%;
+      height: 150%;
+      transform: rotate(-28deg);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      word-spacing: 8px;
+      line-height: 3.1;
+      color: rgba(185, 28, 28, 0.30);
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    body.cv-unlocked #cvWatermark {
+      display: none !important;
+    }
+
+    /* POP-UP DE PAIEMENT & DÉBLOCAGE */
+    .unlock-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .unlock-modal-backdrop.open {
+      display: flex;
+    }
+
+    .unlock-modal-box {
+      width: 100%;
+      max-width: 500px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #ffffff;
+      color: #1e293b;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
+      border: 1px solid #e2e8f0;
+    }
+
+    .unlock-modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .unlock-modal-top h2 {
+      font-size: 18px;
+      font-weight: 800;
+      color: #1e293b;
+    }
+
+    .btn-close-unlock {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .plan-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .plan-card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+
+    .plan-card-desc {
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+
+    .btn-wa-plan {
+      width: 100%;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #ffffff;
+      text-decoration: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 12px;
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+
+    .btn-wa-plan.monthly {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    }
+
+    .btn-wa-plan:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+
+    .unlock-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    .unlock-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .unlock-input {
+      flex: 1;
+      font-family: inherit;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 2px solid #e2e8f0;
+      background: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e293b;
+      outline: none;
+      text-transform: uppercase;
+    }
+
+    .unlock-input:focus {
+      border-color: #3b82f6;
+    }
+
+    .unlock-textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      font-family: inherit;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 2px solid #e2e8f0;
+      background: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e293b;
+      outline: none;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .unlock-textarea:focus {
+      border-color: #2563eb;
+    }
+
+    .btn-confirm-code {
+      font-family: inherit;
+      background: linear-gradient(135deg, #007bff, #0056b3);
+      color: #ffffff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #unlockMessage {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 18px;
+    }
+
+    /* FENÊTRE DE CONFIRMATION D'ENREGISTREMENT */
+    .confirm-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      z-index: 1100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .confirm-modal-backdrop.open {
+      display: flex;
+    }
+
+    .confirm-modal-box {
+      width: 100%;
+      max-width: 400px;
+      background: #ffffff;
+      color: #1e293b;
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
+      border: 1px solid #e2e8f0;
+    }
+
+    .confirm-modal-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #1e293b;
+      margin-bottom: 10px;
+    }
+
+    .confirm-modal-text {
+      font-size: 14px;
+      color: #475569;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .confirm-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-cancel-confirm {
+      font-family: inherit;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-ok-confirm {
+      font-family: inherit;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #ffffff;
+      border: none;
+      padding: 9px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
 
     /* --- STYLES DES 10 MODÈLES --- */
     .style-1 { display: flex; }
@@ -284,7 +592,13 @@
         background: white !important;
         padding: 0 !important;
       }
-      .toolbar-container {
+      .toolbar-container,
+      .unlock-modal-backdrop,
+      .confirm-modal-backdrop,
+      #cvWatermark {
+        display: none !important;
+      }
+      body:not(.cv-unlocked) .cv-viewport {
         display: none !important;
       }
       .cv-viewport {
@@ -292,12 +606,15 @@
         padding: 0 !important;
         display: block !important;
       }
+      .cv-stage {
+        transform: none !important;
+        width: 100% !important;
+      }
       .cv-page {
         box-shadow: none !important;
         width: 100% !important;
         min-height: 100vh !important;
         border-radius: 0 !important;
-        transform: none !important;
         margin: 0 !important;
       }
       * {
@@ -346,58 +663,153 @@
 
       <div class="toolbar-group">
         <label>Texte :</label>
-        <button class="btn-tool" onclick="changerTaillePolice(-1)">A-</button>
+        <button type="button" class="btn-tool" onclick="changerTaillePolice(-1)">A-</button>
         <span id="fontSizeDisplay" style="font-size: 14px; font-weight: 800; min-width: 34px; text-align: center;">14px</span>
-        <button class="btn-tool" onclick="changerTaillePolice(1)">A+</button>
+        <button type="button" class="btn-tool" onclick="changerTaillePolice(1)">A+</button>
       </div>
 
       <div class="toolbar-group">
         <label>🔍 Zoom :</label>
-        <button class="btn-tool" onclick="modifierZoom(-0.1)">-</button>
+        <button type="button" class="btn-tool" onclick="modifierZoom(-0.1)">-</button>
         <span id="zoomDisplay" style="font-size: 14px; font-weight: 800; min-width: 42px; text-align: center;">100%</span>
-        <button class="btn-tool" onclick="modifierZoom(0.1)">+</button>
+        <button type="button" class="btn-tool" onclick="modifierZoom(0.1)">+</button>
       </div>
     </div>
 
     <div class="toolbar-row">
       <div class="toolbar-group">
-        <button class="btn btn-edit" id="btnEditMode" onclick="toggleEditMode()">✏️ Éditer</button>
-        <button class="btn btn-reset-text" onclick="reinitialiserTexte()">🔄 Annuler modifs</button>
-        <button class="btn btn-history" id="btnUndo" onclick="faireUndo()" disabled>↩️ Retour</button>
-        <button class="btn btn-history" id="btnRedo" onclick="faireRedo()" disabled>🔁 Rétablir</button>
+        <button type="button" class="btn btn-edit" id="btnEditMode" onclick="toggleEditMode()">✏️ Éditer</button>
+        <button type="button" class="btn btn-reset-text" onclick="reinitialiserTexte()">🔄 Annuler modifs</button>
+        <button type="button" class="btn btn-history" id="btnUndo" onclick="faireUndo()" disabled>↩️ Retour</button>
+        <button type="button" class="btn btn-history" id="btnRedo" onclick="faireRedo()" disabled>🔁 Rétablir</button>
       </div>
 
       <div class="action-buttons">
-        <button class="btn btn-pdf" onclick="telechargerPDF()">📄 PDF</button>
-        <button class="btn btn-print" onclick="window.print()">🖨️ Imprimer</button>
+        <button type="button" class="btn btn-unlock" onclick="ouvrirModaleDeblocage()">🔓 Débloquer</button>
+        <button type="button" class="btn btn-pdf" onclick="telechargerPDF()">📄 PDF</button>
+        <button type="button" class="btn btn-print" onclick="lancerImpression()">🖨️ Imprimer</button>
         
         <div class="dropdown-wrapper">
-          <button class="btn btn-more" onclick="toggleDropdown(event)">Plus 🞃</button>
+          <button type="button" class="btn btn-more" onclick="toggleDropdown(event)">Plus 🞃</button>
           <div class="dropdown-menu" id="moreDropdown">
-            <button onclick="exporterJSON()">&lt;/&gt; Enregistrer (.JSON)</button>
-            <button onclick="exporterHTML()">📄 Enregistrer (.HTML)</button>
-            <button onclick="exporterWord()">📝 Enregistrer (.DOC Word)</button>
+            <button type="button" onclick="exporterJSON()">&lt;/&gt; Enregistrer (.JSON)</button>
+            <button type="button" onclick="exporterHTML()">📄 Enregistrer (.HTML)</button>
+            <button type="button" onclick="exporterWord()">📝 Enregistrer (.DOC Word)</button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ZONE D'AFFICHAGE DU CV -->
+  <!-- ZONE D'AFFICHAGE DU CV AVEC FILIGRANE -->
   <div class="cv-viewport">
-    <div class="cv-page style-1" id="cvDocument"></div>
+    <div class="cv-stage" id="cvStage">
+      <div class="cv-page style-1" id="cvDocument"></div>
+      <div id="cvWatermark" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- POP-UP DE PAIEMENT : À L'UTILISATION (100 FCFA) & MENSUEL (2 500 FCFA) -->
+  <div class="unlock-modal-backdrop" id="unlockModal" role="dialog" aria-modal="true" aria-labelledby="unlockModalTitle">
+    <div class="unlock-modal-box" onclick="event.stopPropagation()">
+      <div class="unlock-modal-top">
+        <h2 id="unlockModalTitle">Débloquer votre CV</h2>
+        <button type="button" class="btn-close-unlock" onclick="fermerModaleDeblocage()">✕</button>
+      </div>
+
+      <!-- OPTION 1 : PAIEMENT À L'UTILISATION (100 FCFA) -->
+      <div class="plan-card" id="blocUsageUnique">
+        <div class="plan-card-title">Paiement à l'utilisation — 100 FCFA</div>
+        <p class="plan-card-desc">
+          Code valable pour une seule utilisation sur cet appareil. Payez 100 FCFA (Airtel Money / MobiCash) puis entrez votre code à l'utilisation.
+        </p>
+        <a id="waUsageLink" class="btn-wa-plan" href="#" target="_blank" rel="noopener">
+          Payer par WhatsApp — À l'utilisation (100 FCFA)
+        </a>
+        <label for="usageCodeInput" class="unlock-label">Code à l'utilisation :</label>
+        <div class="unlock-row">
+          <input type="text" id="usageCodeInput" class="unlock-input" autocomplete="off">
+          <button type="button" class="btn-confirm-code" onclick="verifierCodeUsage()">Valider</button>
+        </div>
+      </div>
+
+      <!-- OPTION 2 : PAIEMENT MENSUEL (2 500 FCFA) -->
+      <div class="plan-card" id="blocMensuel">
+        <div class="plan-card-title">Paiement mensuel — 2 500 FCFA</div>
+        <p class="plan-card-desc">
+          Tarif mensuel : 2 500 FCFA (période de 30 jours gérée avec le +241 074 33 04 88). Usage personnel sur cet appareil
+        </p>
+        <a id="waMonthlyLink" class="btn-wa-plan monthly" href="#" target="_blank" rel="noopener">
+          Payer par WhatsApp — Code mensuel (2 500 FCFA)
+        </a>
+        <label for="monthlyCodeTextarea" class="unlock-label">Code mensuel :</label>
+        <textarea id="monthlyCodeTextarea" class="unlock-textarea" autocomplete="off"></textarea>
+        <div style="display: flex; justify-content: flex-end;">
+          <button type="button" class="btn-confirm-code" onclick="verifierCodeMensuel()">Valider le code mensuel</button>
+        </div>
+      </div>
+
+      <div id="unlockMessage"></div>
+    </div>
+  </div>
+
+  <!-- FENÊTRE DE CONFIRMATION AVANT ENREGISTREMENT / IMPRESSION -->
+  <div class="confirm-modal-backdrop" id="confirmSaveModal" role="dialog" aria-modal="true" aria-labelledby="confirmSaveTitle">
+    <div class="confirm-modal-box" onclick="event.stopPropagation()">
+      <div class="confirm-modal-title" id="confirmSaveTitle">Êtes-vous sûr d'enregistrer ?</div>
+      <p class="confirm-modal-text" id="confirmSaveDetail">
+        Êtes-vous sûr d'enregistrer ?
+      </p>
+      <div class="confirm-modal-actions">
+        <button type="button" class="btn-cancel-confirm" onclick="annulerConfirmationEnregistrement()">Annuler</button>
+        <button type="button" class="btn-ok-confirm" onclick="confirmerEnregistrement()">Oui, enregistrer</button>
+      </div>
+    </div>
   </div>
 
   <script>
+    const WA_DEST = '241074330488';
+
+    // 1) CODE À L'UTILISATION (100 FCFA) : dès qu'il est utilisé et validé sur cet appareil, il est bloqué et ne repasse plus.
+    const CODE_UTILISATION = "";
+
+    // 2) 10 CODES MENSUELS DIFFÉRENTS (2 500 FCFA) : chacun débloque le filigrane et reste actif sur l'appareil tant qu'il figure dans cette liste.
+    // Tu peux modifier ou retirer n'importe lequel des 10 codes à tout moment pour couper l'accès d'un utilisateur.
+    const CODES_MENSUELS = [
+      "13ZE",
+      "45RT",
+      "67UY",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ];
+
+    let sessionDebloquee = false;
+    let modeDeblocageActif = null; // "usage" ou "monthly"
+    let actionEnAttente = null;
+
     let currentFontSize = 14;
     let currentZoom = 1;
     let isEditing = false;
     let currentModelValue = "1";
     let currentFontFamily = "'Plus Jakarta Sans', sans-serif";
 
-    // Récupération des données stockées depuis le formulaire (localStorage) ou valeurs par défaut
     let storedData = localStorage.getItem('cvData');
-    let defaultCvData = storedData ? JSON.parse(storedData) : {
+    let parsedData = null;
+
+    if (storedData) {
+      try {
+        parsedData = JSON.parse(storedData);
+      } catch (e) {
+        parsedData = null;
+      }
+    }
+
+    let defaultCvData = parsedData || {
       nom: "NOM", prenom: "PRÉNOM", poste: "INTITULÉ DU POSTE",
       adresse: "Votre Adresse, Ville", email: "votre.email@exemple.com", telephone: "06 00 00 00 00",
       profil: "Professionnel(le) dynamique et motivé(e), avec une solide expérience dans votre domaine. Sérieux(se), organisé(e) et rigoureux(se), je souhaite intégrer une entreprise afin de mettre mes compétences au service de ses projets.",
@@ -414,6 +826,237 @@
     let cvData = JSON.parse(JSON.stringify(defaultCvData));
     let historyStack = [];
     let redoStack = [];
+
+    function obtenirIdAppareil() {
+      let id = localStorage.getItem('cv_device_id');
+      if (!id) {
+        id = 'DEV-' + Math.random().toString(36).substring(2, 10).toUpperCase() + '-' + Date.now().toString(36).toUpperCase();
+        localStorage.setItem('cv_device_id', id);
+      }
+      return id;
+    }
+
+    function recupererCodesUsageGrilles() {
+      const brut = localStorage.getItem('cv_used_usage_codes');
+      if (!brut) return [];
+      try {
+        const parsed = JSON.parse(brut);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function grillerCodeUsage(code) {
+      const grilles = recupererCodesUsageGrilles();
+      if (!grilles.includes(code)) {
+        grilles.push(code);
+        localStorage.setItem('cv_used_usage_codes', JSON.stringify(grilles));
+      }
+    }
+
+    function estCodeUsageGrille(code) {
+      return recupererCodesUsageGrilles().includes(code);
+    }
+
+    function recupererCodesMensuelsValides() {
+      return CODES_MENSUELS
+        .map(c => String(c || "").trim().toUpperCase())
+        .filter(c => c.length > 0);
+    }
+
+    function recupererCodeMensuelActifSurAppareil() {
+      const brut = localStorage.getItem('cv_monthly_session');
+      if (!brut) return null;
+      try {
+        const data = JSON.parse(brut);
+        if (!data || !data.code || data.deviceId !== obtenirIdAppareil()) return null;
+        const codeNormalise = String(data.code).trim().toUpperCase();
+        if (!recupererCodesMensuelsValides().includes(codeNormalise)) {
+          localStorage.removeItem('cv_monthly_session');
+          return null;
+        }
+        return codeNormalise;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function estPaye() {
+      return sessionDebloquee === true;
+    }
+
+    function reverrouillerApresUsageUnique() {
+      const codeUsageActuel = String(CODE_UTILISATION || "").trim().toUpperCase();
+      if (codeUsageActuel.length > 0) {
+        grillerCodeUsage(codeUsageActuel);
+      }
+      if (modeDeblocageActif === 'usage') {
+        sessionDebloquee = false;
+        modeDeblocageActif = null;
+        appliquerStatutDeblocage();
+      }
+    }
+
+    function initialiserEtatSession() {
+      const codeMensuelActif = recupererCodeMensuelActifSurAppareil();
+      if (codeMensuelActif) {
+        sessionDebloquee = true;
+        modeDeblocageActif = 'monthly';
+      } else {
+        sessionDebloquee = false;
+        modeDeblocageActif = null;
+      }
+      appliquerStatutDeblocage();
+    }
+
+    function actualiserLiensWhatsApp() {
+      const candidat = `${cvData.nom || ''} ${cvData.prenom || ''}`.trim();
+      const appareil = obtenirIdAppareil();
+
+      const msgUsage = "Bonjour Ivano, je souhaite payer 100 FCFA (Airtel Money / MobiCash) pour un code à l'utilisation de mon CV au nom de : " + candidat + ". Une fois le code reçu, si ça fonctionne, je vous dirai oui.";
+      const waUsage = document.getElementById('waUsageLink');
+      if (waUsage) {
+        waUsage.href = `https://wa.me/${WA_DEST}?text=${encodeURIComponent(msgUsage)}`;
+      }
+
+      const msgMonthly = "Bonjour Ivano, je souhaite payer 2500 FCFA (Airtel Money / MobiCash) pour un code mensuel (30 jours, usage personnel sur cet appareil : " + appareil + ") pour : " + candidat + ". Une fois le code reçu, si ça fonctionne, je vous dirai oui.";
+      const waMonthly = document.getElementById('waMonthlyLink');
+      if (waMonthly) {
+        waMonthly.href = `https://wa.me/${WA_DEST}?text=${encodeURIComponent(msgMonthly)}`;
+      }
+    }
+
+    function ouvrirModaleDeblocage() {
+      if (estPaye()) return;
+      actualiserLiensWhatsApp();
+      const msgEl = document.getElementById('unlockMessage');
+      if (msgEl) msgEl.textContent = '';
+      const usageInput = document.getElementById('usageCodeInput');
+      if (usageInput) usageInput.value = '';
+      const monthlyArea = document.getElementById('monthlyCodeTextarea');
+      if (monthlyArea) monthlyArea.value = '';
+      const modal = document.getElementById('unlockModal');
+      if (modal) modal.classList.add('open');
+    }
+
+    function fermerModaleDeblocage() {
+      const modal = document.getElementById('unlockModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function verifierCodeUsage() {
+      const inputEl = document.getElementById('usageCodeInput');
+      const msgEl = document.getElementById('unlockMessage');
+      if (!inputEl || !msgEl) return;
+
+      const codeAttendu = String(CODE_UTILISATION || "").trim().toUpperCase();
+      const saisi = inputEl.value.trim().toUpperCase();
+
+      if (!saisi) {
+        msgEl.style.color = '#dc2626';
+        msgEl.textContent = 'Veuillez saisir le code à l\'utilisation.';
+        return;
+      }
+
+      if (estCodeUsageGrille(saisi)) {
+        msgEl.style.color = '#dc2626';
+        msgEl.textContent = 'Ce code à l\'utilisation a déjà été utilisé sur cet appareil. Passez par WhatsApp pour un nouveau code.';
+        return;
+      }
+
+      if (codeAttendu.length > 0 && saisi === codeAttendu) {
+        sessionDebloquee = true;
+        modeDeblocageActif = 'usage';
+        appliquerStatutDeblocage();
+        msgEl.style.color = '#15803d';
+        msgEl.textContent = 'Code à l\'utilisation validé ! Filigrane masqué pour cette utilisation.';
+        setTimeout(() => {
+          fermerModaleDeblocage();
+        }, 500);
+      } else {
+        msgEl.style.color = '#dc2626';
+        msgEl.textContent = 'Code à l\'utilisation invalide. Contactez le +241 074 33 04 88 (100 FCFA).';
+      }
+    }
+
+    function verifierCodeMensuel() {
+      const areaEl = document.getElementById('monthlyCodeTextarea');
+      const msgEl = document.getElementById('unlockMessage');
+      if (!areaEl || !msgEl) return;
+
+      const saisi = areaEl.value.trim().toUpperCase();
+      const codesValides = recupererCodesMensuelsValides();
+
+      if (!saisi) {
+        msgEl.style.color = '#dc2626';
+        msgEl.textContent = 'Veuillez saisir le code mensuel.';
+        return;
+      }
+
+      if (codesValides.includes(saisi)) {
+        localStorage.setItem('cv_monthly_session', JSON.stringify({
+          code: saisi,
+          deviceId: obtenirIdAppareil()
+        }));
+        sessionDebloquee = true;
+        modeDeblocageActif = 'monthly';
+        appliquerStatutDeblocage();
+        msgEl.style.color = '#15803d';
+        msgEl.textContent = 'Code mensuel validé ! Filigrane masqué sur cet appareil.';
+        setTimeout(() => {
+          fermerModaleDeblocage();
+        }, 500);
+      } else {
+        msgEl.style.color = '#dc2626';
+        msgEl.textContent = 'Code mensuel invalide ou désactivé. Contactez le +241 074 33 04 88 (2 500 FCFA / mois).';
+      }
+    }
+
+    function appliquerStatutDeblocage() {
+      document.body.classList.toggle('cv-unlocked', estPaye());
+      if (estPaye()) {
+        fermerModaleDeblocage();
+      }
+    }
+
+    function demanderConfirmationEnregistrement(libelleAction, callbackAction) {
+      if (!estPaye()) {
+        ouvrirModaleDeblocage();
+        return;
+      }
+      actionEnAttente = callbackAction;
+      const titleEl = document.getElementById('confirmSaveTitle');
+      const detailEl = document.getElementById('confirmSaveDetail');
+      if (titleEl) titleEl.textContent = "Êtes-vous sûr d'enregistrer ?";
+      if (detailEl) {
+        detailEl.textContent = `Êtes-vous sûr d'enregistrer (${libelleAction}) ?`;
+      }
+      const modal = document.getElementById('confirmSaveModal');
+      if (modal) modal.classList.add('open');
+    }
+
+    function annulerConfirmationEnregistrement() {
+      actionEnAttente = null;
+      const modal = document.getElementById('confirmSaveModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    function confirmerEnregistrement() {
+      const fn = actionEnAttente;
+      actionEnAttente = null;
+      const modal = document.getElementById('confirmSaveModal');
+      if (modal) modal.classList.remove('open');
+      if (typeof fn === 'function') {
+        fn();
+      }
+    }
+
+    function apresActionTerminee() {
+      if (modeDeblocageActif === 'usage') {
+        reverrouillerApresUsageUnique();
+      }
+    }
 
     function sauvegarderEtatHistorique() {
       historyStack.push(document.getElementById('cvDocument').innerHTML);
@@ -446,6 +1089,12 @@
     const cvDocElement = document.getElementById('cvDocument');
     cvDocElement.addEventListener('input', () => {
       if (isEditing) sauvegarderEtatHistorique();
+    });
+
+    cvDocElement.addEventListener('contextmenu', (e) => {
+      if (!estPaye()) {
+        e.preventDefault();
+      }
     });
 
     const expHTML = (e) => `
@@ -613,6 +1262,7 @@
         doc.classList.remove('fade-out');
         doc.contentEditable = isEditing;
         if(isEditing) doc.classList.add('editing-active');
+        actualiserLiensWhatsApp();
       }, 150);
     }
 
@@ -629,7 +1279,10 @@
 
     function modifierZoom(delta) {
       currentZoom = Math.max(0.6, Math.min(1.6, currentZoom + delta));
-      document.getElementById('cvDocument').style.transform = `scale(${currentZoom})`;
+      const stage = document.getElementById('cvStage');
+      if (stage) {
+        stage.style.transform = `scale(${currentZoom})`;
+      }
       document.getElementById('zoomDisplay').innerText = Math.round(currentZoom * 100) + '%';
     }
 
@@ -639,50 +1292,84 @@
       menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
     }
 
-    window.onclick = () => { document.getElementById('moreDropdown').style.display = 'none'; };
+    window.addEventListener('click', (e) => {
+      const menu = document.getElementById('moreDropdown');
+      if (menu) menu.style.display = 'none';
+      const unlockModal = document.getElementById('unlockModal');
+      if (e.target === unlockModal) fermerModaleDeblocage();
+      const confirmModal = document.getElementById('confirmSaveModal');
+      if (e.target === confirmModal) annulerConfirmationEnregistrement();
+    });
+
+    function lancerImpression() {
+      demanderConfirmationEnregistrement("Impression", () => {
+        window.print();
+        apresActionTerminee();
+      });
+    }
 
     function telechargerPDF() {
-      const doc = document.getElementById('cvDocument');
-      const wasEditing = isEditing;
-      const oldTransform = doc.style.transform;
-      
-      if(wasEditing) doc.classList.remove('editing-active');
-      doc.style.transform = 'scale(1)';
+      demanderConfirmationEnregistrement("Export PDF", () => {
+        const doc = document.getElementById('cvDocument');
+        const stage = document.getElementById('cvStage');
+        const wasEditing = isEditing;
+        const oldTransform = stage ? stage.style.transform : '';
 
-      const opt = {
-        margin:       0,
-        filename:     `CV_${cvData.nom || 'Pro'}.pdf`,
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      };
+        if (wasEditing) doc.classList.remove('editing-active');
+        if (stage) stage.style.transform = 'scale(1)';
 
-      html2pdf().set(opt).from(doc).save().then(() => {
-        doc.style.transform = oldTransform;
-        if(wasEditing) doc.classList.add('editing-active');
-      }).catch(err => {
-        console.error("Erreur PDF:", err);
-        alert("Une erreur est survenue lors de la génération du PDF.");
-        doc.style.transform = oldTransform;
-        if(wasEditing) doc.classList.add('editing-active');
+        const opt = {
+          margin:       0,
+          filename:     `CV_${cvData.nom || 'Pro'}.pdf`,
+          image:        { type: 'jpeg', quality: 0.98 },
+          html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+          jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(doc).save().then(() => {
+          if (stage) stage.style.transform = oldTransform;
+          if (wasEditing) doc.classList.add('editing-active');
+          apresActionTerminee();
+        }).catch(err => {
+          console.error("Erreur PDF:", err);
+          alert("Une erreur est survenue lors de la génération du PDF.");
+          if (stage) stage.style.transform = oldTransform;
+          if (wasEditing) doc.classList.add('editing-active');
+          apresActionTerminee();
+        });
       });
     }
 
     function telechargerFichier(content, fileName, contentType) {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([content], {type: contentType}));
+      a.href = URL.createObjectURL(new Blob([content], { type: contentType }));
       a.download = fileName;
       a.click();
+      apresActionTerminee();
     }
 
-    function exporterJSON() { telechargerFichier(JSON.stringify(cvData, null, 2), 'cv_donnees.json', 'application/json'); }
-    function exporterHTML() { telechargerFichier(document.getElementById('cvDocument').outerHTML, 'mon_cv.html', 'text/html'); }
+    function exporterJSON() {
+      demanderConfirmationEnregistrement("Export .JSON", () => {
+        telechargerFichier(JSON.stringify(cvData, null, 2), 'cv_donnees.json', 'application/json');
+      });
+    }
+
+    function exporterHTML() {
+      demanderConfirmationEnregistrement("Export .HTML", () => {
+        telechargerFichier(document.getElementById('cvDocument').outerHTML, 'mon_cv.html', 'text/html');
+      });
+    }
+
     function exporterWord() {
-      const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>CV Word</title></head><body>${document.getElementById('cvDocument').innerHTML}</body></html>`;
-      telechargerFichier(html, 'mon_cv.doc', 'application/msword');
+      demanderConfirmationEnregistrement("Export .DOC Word", () => {
+        const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>CV Word</title></head><body>${document.getElementById('cvDocument').innerHTML}</body></html>`;
+        telechargerFichier(html, 'mon_cv.doc', 'application/msword');
+      });
     }
 
     window.onload = function() {
+      initialiserEtatSession();
+      actualiserLiensWhatsApp();
       changerModele("1");
     };
   </script>
